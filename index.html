@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#6366f1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="习惯积分">
+    <meta name="description" content="好习惯打卡积分管理系统，通过积分兑换娱乐时间，培养自律习惯">
+    
+    <title>习惯积分管家</title>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjogIuWkjeWKoOaVsOWtl+WKqOaItyIsICJzaG9ydF9uYW1lIjogIuWkjeWKoOaVsOaItyIsICJzdGFydF91cmwiOiAiLiIsICJkaXNwbGF5IjogInN0YW5kYWxvbmUiLCAiYmFja2dyb3VuZF9jb2xvciI6ICIjNjM2NmYxIiwgInRoZW1lX2NvbG9yIjogIiM2MzY2ZjEiLCAiaWNvbnMiOiBbeyJzcmMiOiAiZGF0YTppbWFnZS9zdmcreG1sO2Jhc2U2NCxQSE4yWnlCNGJXeHVjejBpYUhSMGNEb3ZMM2QzZHk1M015NXZjbWM2T0RBNE1DOXpkbWNpSUhkcFpIUm9QU0l4TURBd0lpQm9aV2xuYUhROUlqRXdNREFpSUhkcFpIWmxjbk5wYjI0OUlqQWlMejQ4YzNabklITjBlV3hsUFNKb2RIUndPaTh2ZDNkM0xuY3pMbTl5Wnk4eU9EQXdMM04yWnlJZ2MzVmliVzkxY3owaWFXMWhaMlVpSUdGc2JHbHVaM1ZqYVc1cGJtY2lPMzA4YzNabklIZHBkR2dnZUQwaU1UQXdNQ0lnZUQwaU1UQXdNQ0lnZUdWcGJtY2lPMzA4TDNOMlp6ND0iLCAic2l6ZXMiOiAiMTkyeDE5MiIsICJ0eXBlIjogImltYWdlL3N2Zyt4bWwifV19">
+    
+    <!-- iOS Icons -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect fill='%236366f1' width='192' height='192' rx='40'/%3E%3Ctext x='96' y='120' font-size='80' text-anchor='middle' fill='white'%3E%E4%B9%A0%3C/text%3E%3C/svg%3E">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * { -webkit-tap-highlight-color: transparent; }
+        body { 
+            font-family: 'Noto Sans SC', sans-serif; 
+            overscroll-behavior-y: none;
+            -webkit-font-smoothing: antialiased;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+        }
+        .habit-card {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            touch-action: manipulation;
+        }
+        .habit-card:active {
+            transform: scale(0.96);
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-in {
+            animation: slideIn 0.35s ease-out;
+        }
+        .score-change {
+            animation: scorePop 0.4s ease;
+        }
+        @keyframes scorePop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.25); color: #10b981; }
+            100% { transform: scale(1); }
+        }
+        .negative-alert {
+            animation: pulse-red 2s infinite;
+        }
+        @keyframes pulse-red {
+            0%, 100% { background-color: rgba(239, 68, 68, 0.08); }
+            50% { background-color: rgba(239, 68, 68, 0.25); }
+        }
+        .btn-press {
+            transition: transform 0.1s;
+        }
+        .btn-press:active {
+            transform: scale(0.95);
+        }
+        /* 隐藏滚动条但保持功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 安装提示 */
+        #installPrompt {
+            display: none;
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-100 via-purple-50 to-pink-100 min-h-screen text-gray-800">
+
+    <!-- 安装提示 -->
+    <div id="installPrompt" class="fixed bottom-20 left-4 right-4 bg-indigo-600 text-white p-4 rounded-2xl shadow-2xl z-50 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center text-xl">📱</div>
+            <div>
+                <div class="font-bold">添加到主屏幕</div>
+                <div class="text-xs text-indigo-200">像App一样使用，离线也能打卡</div>
+            </div>
+        </div>
+        <button onclick="installApp()" class="bg-white text-indigo-600 px-4 py-2 rounded-xl font-bold text-sm btn-press">安装</button>
+    </div>
+
+    <!-- 顶部导航 -->
+    <nav class="glass sticky top-0 z-40 px-4 py-3 shadow-sm safe-top">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg">
+                    习
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-gray-800 leading-tight">习惯积分管家</h1>
+                    <p class="text-xs text-gray-500" id="currentDate">2026年3月23日</p>
+                </div>
+            </div>
+            <div class="text-right bg-white/50 px-3 py-1.5 rounded-xl">
+                <div class="text-[10px] text-gray-500 uppercase tracking-wider">当前积分</div>
+                <div class="text-2xl font-bold text-indigo-600 leading-none mt-0.5" id="totalScore">0</div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 负分警告 -->
+    <div id="negativeWarning" class="hidden bg-red-50 border-l-4 border-red-500 p-4 mx-4 mt-4 rounded-r-xl negative-alert">
+        <div class="flex items-start gap-3">
+            <span class="text-2xl">⚠️</span>
+            <div class="flex-1">
+                <p class="font-bold text-red-700 text-sm">积分透支警告</p>
+                <p class="text-xs text-red-600 mt-0.5">欠款: <span id="debtAmount" class="font-bold text-base">0</span> 分</p>
+                <p class="text-xs text-red-600">需捐款: <span id="donationAmount" class="font-bold text-base">0</span> 元</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主内容区 -->
+    <main class="max-w-4xl mx-auto p-4 pb-28">
+        
+        <!-- 统计切换标签 -->
+        <div class="glass rounded-2xl p-1.5 mb-6 flex gap-1 overflow-x-auto no-scrollbar">
+            <button onclick="switchView('day')" id="tab-day" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-indigo-500 text-white shadow-md whitespace-nowrap">
+                今日
+            </button>
+            <button onclick="switchView('week')" id="tab-week" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition-all text-gray-600 hover:bg-white/60 whitespace-nowrap">
+                本周
+            </button>
+            <button onclic
