@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#6366f1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="习惯积分">
+    <meta name="description" content="好习惯打卡积分管理系统，通过积分兑换娱乐时间，培养自律习惯">
+    
+    <title>习惯积分管家</title>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjogIuWkjeWKoOaVsOWtl+WKqOaItyIsICJzaG9ydF9uYW1lIjogIuWkjeWKoOaVsOaItyIsICJzdGFydF91cmwiOiAiLiIsICJkaXNwbGF5IjogInN0YW5kYWxvbmUiLCAiYmFja2dyb3VuZF9jb2xvciI6ICIjNjM2NmYxIiwgInRoZW1lX2NvbG9yIjogIiM2MzY2ZjEiLCAiaWNvbnMiOiBbeyJzcmMiOiAiZGF0YTppbWFnZS9zdmcreG1sO2Jhc2U2NCxQSE4yWnlCNGJXeHVjejBpYUhSMGNEb3ZMM2QzZHk1M015NXZjbWM2T0RBNE1DOXpkbWNpSUhkcFpIUm9QU0l4TURBd0lpQm9aV2xuYUhROUlqRXdNREFpSUhkcFpIWmxjbk5wYjI0OUlqQWlMejQ4YzNabklITjBlV3hsUFNKb2RIUndPaTh2ZDNkM0xuY3pMbTl5Wnk4eU9EQXdMM04yWnlJZ2MzVmliVzkxY3owaWFXMWhaMlVpSUdGc2JHbHVaM1ZqYVc1cGJtY2lPMzA4YzNabklIZHBkR2dnZUQwaU1UQXdNQ0lnZUQwaU1UQXdNQ0lnZUdWcGJtY2lPMzA4TDNOMlp6ND0iLCAic2l6ZXMiOiAiMTkyeDE5MiIsICJ0eXBlIjogImltYWdlL3N2Zyt4bWwifV19">
+    
+    <!-- iOS Icons -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect fill='%236366f1' width='192' height='192' rx='40'/%3E%3Ctext x='96' y='120' font-size='80' text-anchor='middle' fill='white'%3E%E4%B9%A0%3C/text%3E%3C/svg%3E">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * { -webkit-tap-highlight-color: transparent; }
+        body { 
+            font-family: 'Noto Sans SC', sans-serif; 
+            overscroll-behavior-y: none;
+            -webkit-font-smoothing: antialiased;
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+        }
+        .habit-card {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            touch-action: manipulation;
+        }
+        .habit-card:active {
+            transform: scale(0.96);
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-in {
+            animation: slideIn 0.35s ease-out;
+        }
+        .score-change {
+            animation: scorePop 0.4s ease;
+        }
+        @keyframes scorePop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.25); color: #10b981; }
+            100% { transform: scale(1); }
+        }
+        .negative-alert {
+            animation: pulse-red 2s infinite;
+        }
+        @keyframes pulse-red {
+            0%, 100% { background-color: rgba(239, 68, 68, 0.08); }
+            50% { background-color: rgba(239, 68, 68, 0.25); }
+        }
+        .btn-press {
+            transition: transform 0.1s;
+        }
+        .btn-press:active {
+            transform: scale(0.95);
+        }
+        /* 隐藏滚动条但保持功能 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 安装提示 */
+        #installPrompt {
+            display: none;
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-indigo-100 via-purple-50 to-pink-100 min-h-screen text-gray-800">
+
+    <!-- 安装提示 -->
+    <div id="installPrompt" class="fixed bottom-20 left-4 right-4 bg-indigo-600 text-white p-4 rounded-2xl shadow-2xl z-50 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center text-xl">📱</div>
+            <div>
+                <div class="font-bold">添加到主屏幕</div>
+                <div class="text-xs text-indigo-200">像App一样使用，离线也能打卡</div>
+            </div>
+        </div>
+        <button onclick="installApp()" class="bg-white text-indigo-600 px-4 py-2 rounded-xl font-bold text-sm btn-press">安装</button>
+    </div>
+
+    <!-- 顶部导航 -->
+    <nav class="glass sticky top-0 z-40 px-4 py-3 shadow-sm safe-top">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-lg">
+                    习
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-gray-800 leading-tight">习惯积分管家</h1>
+                    <p class="text-xs text-gray-500" id="currentDate">2026年3月23日</p>
+                </div>
+            </div>
+            <div class="text-right bg-white/50 px-3 py-1.5 rounded-xl">
+                <div class="text-[10px] text-gray-500 uppercase tracking-wider">当前积分</div>
+                <div class="text-2xl font-bold text-indigo-600 leading-none mt-0.5" id="totalScore">0</div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 负分警告 -->
+    <div id="negativeWarning" class="hidden bg-red-50 border-l-4 border-red-500 p-4 mx-4 mt-4 rounded-r-xl negative-alert">
+        <div class="flex items-start gap-3">
+            <span class="text-2xl">⚠️</span>
+            <div class="flex-1">
+                <p class="font-bold text-red-700 text-sm">积分透支警告</p>
+                <p class="text-xs text-red-600 mt-0.5">欠款: <span id="debtAmount" class="font-bold text-base">0</span> 分</p>
+                <p class="text-xs text-red-600">需捐款: <span id="donationAmount" class="font-bold text-base">0</span> 元</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主内容区 -->
+    <main class="max-w-4xl mx-auto p-4 pb-28">
+        
+        <!-- 统计切换标签 -->
+        <div class="glass rounded-2xl p-1.5 mb-6 flex gap-1 overflow-x-auto no-scrollbar">
+            <button onclick="switchView('day')" id="tab-day" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-indigo-500 text-white shadow-md whitespace-nowrap">
+                今日
+            </button>
+            <button onclick="switchView('week')" id="tab-week" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition-all text-gray-600 hover:bg-white/60 whitespace-nowrap">
+                本周
+            </button>
+            <button onclick="switchView('month')" id="tab-month" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition-all text-gray-600 hover:bg-white/60 whitespace-nowrap">
+                本月
+            </button>
+            <button onclick="switchView('year')" id="tab-year" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition-all text-gray-600 hover:bg-white/60 whitespace-nowrap">
+                本年
+            </button>
+        </div>
+
+        <!-- 今日视图 -->
+        <div id="view-day" class="space-y-5 animate-slide-in">
+            <!-- 好习惯区域 -->
+            <section>
+                <div class="flex justify-between items-center mb-3 px-1">
+                    <h2 class="text-base font-bold text-gray-800 flex items-center gap-2">
+                        <span class="w-7 h-7 bg-green-100 rounded-lg flex items-center justify-center text-green-600 text-sm">+</span>
+                        好习惯打卡
+                    </h2>
+                    <button onclick="openAddModal('good')" class="text-xs bg-indigo-50 text-indigo-600 px-3 py-1.5 rounded-full font-medium btn-press">
+                        + 自定义
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="goodHabitsList">
+                    <!-- 动态生成 -->
+                </div>
+            </section>
+
+            <!-- 娱乐兑换区域 -->
+            <section>
+                <div class="flex justify-between items-center mb-3 px-1">
+                    <h2 class="text-base font-bold text-gray-800 flex items-center gap-2">
+                        <span class="w-7 h-7 bg-orange-100 rounded-lg flex items-center justify-center text-orange-600 text-sm">−</span>
+                        娱乐兑换
+                    </h2>
+                    <button onclick="openAddModal('bad')" class="text-xs bg-indigo-50 text-indigo-600 px-3 py-1.5 rounded-full font-medium btn-press">
+                        + 自定义
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="entertainmentList">
+                    <!-- 动态生成 -->
+                </div>
+            </section>
+
+            <!-- 今日统计 -->
+            <section class="glass rounded-2xl p-4 shadow-sm">
+                <h3 class="font-bold mb-3 text-gray-700 text-sm">今日概览</h3>
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="bg-green-50 rounded-xl p-3 text-center">
+                        <div class="text-xl font-bold text-green-600" id="todayEarned">0</div>
+                        <div class="text-[10px] text-gray-600 mt-0.5">获得积分</div>
+                    </div>
+                    <div class="bg-orange-50 rounded-xl p-3 text-center">
+                        <div class="text-xl font-bold text-orange-600" id="todaySpent">0</div>
+                        <div class="text-[10px] text-gray-600 mt-0.5">消耗积分</div>
+                    </div>
+                    <div class="bg-blue-50 rounded-xl p-3 text-center">
+                        <div class="text-xl font-bold text-blue-600" id="todayNet">0</div>
+                        <div class="text-[10px] text-gray-600 mt-0.5">净收益</div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- 周/月/年统计视图 -->
+        <div id="view-stats" class="hidden space-y-5 animate-slide-in">
+            <div class="glass rounded-2xl p-4 shadow-sm">
+                <h3 class="font-bold mb-4 text-gray-700 text-sm" id="statsTitle">本周趋势</h3>
+                <div class="relative h-64">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="glass rounded-2xl p-4 shadow-sm">
+                <h3 class="font-bold mb-3 text-gray-700 text-sm">习惯完成排行</h3>
+                <div id="rankingList" class="space-y-2">
+                    <!-- 动态生成 -->
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="glass rounded-2xl p-4 text-center shadow-sm">
+                    <div class="text-2xl font-bold text-indigo-600" id="periodTotal">0</div>
+                    <div class="text-xs text-gray-600 mt-1">累计积分</div>
+                </div>
+                <div class="glass rounded-2xl p-4 text-center shadow-sm bg-red-50/50">
+                    <div class="text-2xl font-bold text-red-500" id="periodDebt">0</div>
+                    <div class="text-xs text-gray-600 mt-1">累计欠款(元)</div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 添加自定义项目模态框 -->
+    <div id="addModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl p-6 w-full max-w-md animate-slide-in">
+            <div class="w-12 h-1.5 bg-gray-300 rounded-full mx-auto mb-6 sm:hidden"></div>
+            <h3 class="text-lg font-bold mb-4" id="modalTitle">添加好习惯</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wider">项目名称</label>
+                    <input type="text" id="customName" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none text-base" placeholder="例如：冥想15分钟">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1.5 uppercase tracking-wider">积分值</label>
+                    <input type="number" id="customScore" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none text-base" placeholder="10">
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button onclick="closeAddModal()" class="flex-1 py-3 border border-gray-300 rounded-xl text-gray-700 font-semibold hover:bg-gray-50 btn-press">取消</button>
+                    <button onclick="saveCustomItem()" class="flex-1 py-3 bg-indigo-500 text-white rounded-xl font-semibold hover:bg-indigo-600 shadow-lg shadow-indigo-200 btn-press">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部导航 -->
+    <nav class="fixed bottom-0 left-0 right-0 glass border-t border-gray-200/50 px-6 py-3 pb-safe z-40">
+        <div class="max-w-4xl mx-auto flex justify-around">
+            <button onclick="switchView('day')" class="flex flex-col items-center gap-1 text-indigo-600 btn-press">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+                <span class="text-[10px] font-medium">打卡</span>
+            </button>
+            <button onclick="switchView('week')" class="flex flex-col items-center gap-1 text-gray-400 hover:text-indigo-600 btn-press">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"></path></svg>
+                <span class="text-[10px] font-medium">统计</span>
+            </button>
+            <button onclick="exportData()" class="flex flex-col items-center gap-1 text-gray-400 hover:text-indigo-600 btn-press">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                <span class="text-[10px] font-medium">备份</span>
+            </button>
+            <button onclick="resetToday()" class="flex flex-col items-center gap-1 text-gray-400 hover:text-red-500 btn-press">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                <span class="text-[10px] font-medium">重置</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        // Service Worker 注册（用于离线使用）
+        if ('serviceWorker' in navigator) {
+            const swCode = `
+                self.addEventListener('install', e => {
+                    e.waitUntil(
+                        caches.open('habit-v1').then(cache => {
+                            return cache.addAll(['/']);
+                        })
+                    );
+                    self.skipWaiting();
+                });
+                self.addEventListener('fetch', e => {
+                    e.respondWith(
+                        caches.match(e.request).then(response => {
+                            return response || fetch(e.request);
+                        })
+                    );
+                });
+            `;
+            const blob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(blob);
+            navigator.serviceWorker.register(swUrl).catch(err => console.log('SW注册失败'));
+        }
+
+        // 数据存储
+        let appData = {
+            totalScore: 0,
+            history: {},
+            customItems: { good: [], bad: [] },
+            installPrompt: null
+        };
+
+        // 默认好习惯
+        const defaultGoodHabits = [
+            { id: 'sleep', name: '早睡早起', score: 10, icon: '🌙' },
+            { id: 'meal', name: '三餐按时吃', score: 5, icon: '🍽️' },
+            { id: 'class', name: '认真听一节课', score: 10, icon: '📚' },
+            { id: 'study', name: '学习一小时', score: 10, icon: '✏️' },
+            { id: 'read', name: '看书一小时', score: 10, icon: '📖' },
+            { id: 'sport', name: '运动健身', score: 10, icon: '💪' },
+            { id: 'canteen', name: '吃食堂', score: 2, icon: '🍚' }
+        ];
+
+        // 默认娱乐项目
+        const defaultBadHabits = [
+            { id: 'skip', name: '翘课', score: -15, icon: '🚪' },
+            { id: 'game', name: '游戏一小时', score: -20, icon: '🎮' },
+            { id: 'novel', name: '看小说一小时', score: -10, icon: '📱' },
+            { id: 'video', name: '看视频一小时', score: -15, icon: '📺' },
+            { id: 'other', name: '其他', score: -150, icon: '🎯' }
+        ];
+
+        let currentView = 'day';
+        let currentAddType = 'good';
+        let chartInstance = null;
+        let deferredPrompt = null;
+
+        // 初始化
+        function init() {
+            loadData();
+            updateDate();
+            renderHabits();
+            updateDisplay();
+            checkNewDay();
+            setupInstallPrompt();
+            
+            setInterval(() => {
+                updateDate();
+                checkNewDay();
+            }, 60000);
+        }
+
+        // 安装提示
+        function setupInstallPrompt() {
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                if (!window.matchMedia('(display-mode: standalone)').matches) {
+                    setTimeout(() => {
+                        document.getElementById('installPrompt').style.display = 'flex';
+                    }, 2000);
+                }
+            });
+        }
+
+        function installApp() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then(() => {
+                    document.getElementById('installPrompt').style.display = 'none';
+                });
+            }
+        }
+
+        function updateDate() {
+            const now = new Date();
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' };
+            document.getElementById('currentDate').textContent = now.toLocaleDateString('zh-CN', options);
+        }
+
+        function getTodayKey() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function checkNewDay() {
+            const today = getTodayKey();
+            if (!appData.history[today]) {
+                appData.history[today] = { good: {}, bad: {}, earned: 0, spent: 0 };
+                saveData();
+                if (currentView === 'day') {
+                    renderHabits();
+                    updateDisplay();
+                }
+            }
+        }
+
+        function loadData() {
+            const saved = localStorage.getItem('habitTrackerData');
+            if (saved) appData = JSON.parse(saved);
+            else appData.history[getTodayKey()] = { good: {}, bad: {}, earned: 0, spent: 0 };
+        }
+
+        function saveData() {
+            localStorage.setItem('habitTrackerData', JSON.stringify(appData));
+        }
+
+        // 导出数据备份
+        function exportData() {
+            const dataStr = JSON.stringify(appData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `习惯积分备份_${getTodayKey()}.json`;
+            a.click();
+            alert('数据已导出！请保存好备份文件');
+        }
+
+        function renderHabits() {
+            const today = getTodayKey();
+            const todayData = appData.history[today] || { good: {}, bad: {} };
+            
+            const goodContainer = document.getElementById('goodHabitsList');
+            goodContainer.innerHTML = '';
+            [...defaultGoodHabits, ...appData.customItems.good].forEach(habit => {
+                const count = todayData.good[habit.id] || 0;
+                goodContainer.appendChild(createHabitCard(habit, count, 'good'));
+            });
+
+            const badContainer = document.getElementById('entertainmentList');
+            badContainer.innerHTML = '';
+            [...defaultBadHabits, ...appData.customItems.bad].forEach(habit => {
+                const count = todayData.bad[habit.id] || 0;
+                badContainer.appendChild(createHabitCard(habit, count, 'bad'));
+            });
+        }
+
+        function createHabitCard(habit, count, type) {
+            const div = document.createElement('div');
+            div.className = `habit-card glass rounded-xl p-3.5 flex items-center justify-between cursor-pointer select-none ${type === 'good' ? 'hover:border-green-300' : 'hover:border-orange-300'}`;
+            
+            const isPositive = habit.score > 0;
+            const scoreColor = isPositive ? 'text-green-600' : 'text-orange-600';
+            const bgColor = isPositive ? 'bg-green-50' : 'bg-orange-50';
+            
+            div.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <div class="text-2xl filter drop-shadow-sm">${habit.icon}</div>
+                    <div>
+                        <div class="font-bold text-gray-800 text-sm leading-tight">${habit.name}</div>
+                        <div class="text-[10px] text-gray-500 mt-0.5">${isPositive ? '+' : ''}${habit.score}分</div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="event.stopPropagation(); updateHabit('${habit.id}', '${type}', -1)" 
+                            class="w-8 h-8 rounded-full ${bgColor} ${scoreColor} font-bold text-lg flex items-center justify-center btn-press ${count <= 0 ? 'opacity-30' : ''}">
+                        −
+                    </button>
+                    <span class="w-6 text-center font-bold text-lg tabular-nums" id="count-${habit.id}">${count}</span>
+                    <button onclick="event.stopPropagation(); updateHabit('${habit.id}', '${type}', 1)" 
+                            class="w-8 h-8 rounded-full ${bgColor} ${scoreColor} font-bold text-lg flex items-center justify-center btn-press">
+                        +
+                    </button>
+                </div>
+            `;
+            
+            div.onclick = (e) => {
+                if (!e.target.closest('button')) updateHabit(habit.id, type, 1);
+            };
+            
+            return div;
+        }
+
+        function updateHabit(id, type, delta) {
+            const today = getTodayKey();
+            if (!appData.history[today]) appData.history[today] = { good: {}, bad: {}, earned: 0, spent: 0 };
+            
+            const todayData = appData.history[today];
+            const currentCount = type === 'good' ? (todayData.good[id] || 0) : (todayData.bad[id] || 0);
+            
+            if (delta < 0 && currentCount <= 0) return;
+            
+            if (type === 'good') todayData.good[id] = currentCount + delta;
+            else todayData.bad[id] = currentCount + delta;
+            
+            const habit = [...defaultGoodHabits, ...appData.customItems.good, ...defaultBadHabits, ...appData.customItems.bad].find(h => h.id === id);
+            const scoreChange = habit.score * delta;
+            
+            appData.totalScore += scoreChange;
+            if (scoreChange > 0) todayData.earned += scoreChange;
+            else todayData.spent += Math.abs(scoreChange);
+            
+            saveData();
+            document.getElementById(`count-${id}`).textContent = currentCount + delta;
+            updateDisplay();
+            
+            const scoreEl = document.getElementById('totalScore');
+            scoreEl.classList.add('score-change');
+            setTimeout(() => scoreEl.classList.remove('score-change'), 400);
+        }
+
+        function updateDisplay() {
+            const today = getTodayKey();
+            const todayData = appData.history[today] || { earned: 0, spent: 0 };
+            
+            document.getElementById('totalScore').textContent = appData.totalScore;
+            document.getElementById('todayEarned').textContent = todayData.earned || 0;
+            document.getElementById('todaySpent').textContent = todayData.spent || 0;
+            document.getElementById('todayNet').textContent = (todayData.earned || 0) - (todayData.spent || 0);
+            
+            const warningEl = document.getElementById('negativeWarning');
+            if (appData.totalScore < 0) {
+                warningEl.classList.remove('hidden');
+                document.getElementById('debtAmount').textContent = Math.abs(appData.totalScore);
+                document.getElementById('donationAmount').textContent = Math.abs(appData.totalScore) * 15;
+            } else {
+                warningEl.classList.add('hidden');
+            }
+            
+            renderHabits();
+        }
+
+        function switchView(view) {
+            currentView = view;
+            
+            ['day', 'week', 'month', 'year'].forEach(v => {
+                const btn = document.getElementById(`tab-${v}`);
+                if (v === view) {
+                    btn.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all bg-indigo-500 text-white shadow-md whitespace-nowrap';
+                } else {
+                    btn.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition-all text-gray-600 hover:bg-white/60 whitespace-nowrap';
+                }
+            });
+            
+            if (view === 'day') {
+                document.getElementById('view-day').classList.remove('hidden');
+                document.getElementById('view-stats').classList.add('hidden');
+                renderHabits();
+                updateDisplay();
+            } else {
+                document.getElementById('view-day').classList.add('hidden');
+                document.getElementById('view-stats').classList.remove('hidden');
+                renderStats(view);
+            }
+        }
+
+        function renderStats(period) {
+            const titles = { week: '本周趋势', month: '本月趋势', year: '本年趋势' };
+            document.getElementById('statsTitle').textContent = titles[period];
+            
+            const dates = Object.keys(appData.history).sort();
+            const now = new Date();
+            let labels = [], earnedData = [], spentData = [], netData = [];
+            
+            if (period === 'week') {
+                for (let i = 6; i >= 0; i--) {
+                    const d = new Date(now);
+                    d.setDate(d.getDate() - i);
+                    const key = d.toISOString().split('T')[0];
+                    labels.push(`${d.getMonth()+1}/${d.getDate()}`);
+                    const data = appData.history[key] || { earned: 0, spent: 0 };
+                    earnedData.push(data.earned || 0);
+                    spentData.push(data.spent || 0);
+                    netData.push((data.earned || 0) - (data.spent || 0));
+                }
+            } else if (period === 'month') {
+                for (let i = 3; i >= 0; i--) {
+                    const end = new Date(now);
+                    end.setDate(end.getDate() - i * 7);
+                    const start = new Date(end);
+                    start.setDate(start.getDate() - 6);
+                    let weekEarned = 0, weekSpent = 0;
+                    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+                        const key = d.toISOString().split('T')[0];
+                        if (appData.history[key]) {
+                            weekEarned += appData.history[key].earned || 0;
+                            weekSpent += appData.history[key].spent || 0;
+                        }
+                    }
+                    labels.push(`${start.getMonth()+1}/${start.getDate()}-${end.getMonth()+1}/${end.getDate()}`);
+                    earnedData.push(weekEarned);
+                    spentData.push(weekSpent);
+                    netData.push(weekEarned - weekSpent);
+                }
+            } else {
+                for (let i = 1; i <= 12; i++) {
+                    labels.push(`${i}月`);
+                    let monthEarned = 0, monthSpent = 0;
+                    dates.forEach(date => {
+                        if (date.startsWith(`${now.getFullYear()}-${String(i).padStart(2, '0')}`)) {
+                            monthEarned += appData.history[date].earned || 0;
+                            monthSpent += appData.history[date].spent || 0;
+                        }
+                    });
+                    earnedData.push(monthEarned);
+                    spentData.push(monthSpent);
+                    netData.push(monthEarned - monthSpent);
+                }
+            }
+            
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+            
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: '获得', data: earnedData, backgroundColor: 'rgba(16, 185, 129, 0.7)', borderRadius: 4 },
+                        { label: '消耗', data: spentData, backgroundColor: 'rgba(249, 115, 22, 0.7)', borderRadius: 4 },
+                        { label: '净收益', data: netData, type: 'line', borderColor: 'rgb(99, 102, 241)', backgroundColor: 'rgba(99, 102, 241, 0.1)', tension: 0.4, fill: true, pointRadius: 3 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { intersect: false, mode: 'index' },
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 15, font: { size: 11 } } } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.03)' }, ticks: { font: { size: 10 } } },
+                        x: { grid: { display: false }, ticks: { font: { size: 10 } } }
+                    }
+                }
+            });
+            
+            let totalDebt = 0, cumulativeScore = 0;
+            dates.sort().forEach(date => {
+                const d = appData.history[date];
+                const net = (d.earned || 0) - (d.spent || 0);
+                cumulativeScore += net;
+                if (cumulativeScore < 0) totalDebt += Math.abs(cumulativeScore) * 15;
+            });
+            
+            document.getElementById('periodTotal').textContent = appData.totalScore;
+            document.getElementById('periodDebt').textContent = totalDebt;
+            
+            const habitCounts = {};
+            dates.forEach(date => {
+                Object.entries(appData.history[date].good || {}).forEach(([id, count]) => {
+                    if (count > 0) habitCounts[id] = (habitCounts[id] || 0) + count;
+                });
+            });
+            
+            const rankingList = document.getElementById('rankingList');
+            rankingList.innerHTML = '';
+            const allHabits = [...defaultGoodHabits, ...appData.customItems.good];
+            const sorted = Object.entries(habitCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+            
+            if (sorted.length === 0) {
+                rankingList.innerHTML = '<div class="text-center text-gray-400 py-8 text-sm">暂无数据，开始打卡吧！</div>';
+            } else {
+                sorted.forEach(([id, count], index) => {
+                    const habit = allHabits.find(h => h.id === id);
+                    if (habit) {
+                        const div = document.createElement('div');
+                        div.className = 'flex items-center gap-3 p-3 rounded-xl bg-gray-50/50';
+                        div.innerHTML = `
+                            <div class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold">${index + 1}</div>
+                            <div class="text-lg">${habit.icon}</div>
+                            <div class="flex-1 font-medium text-sm">${habit.name}</div>
+                            <div class="text-gray-500 text-sm font-semibold">${count}次</div>
+                        `;
+                        rankingList.appendChild(div);
+                    }
+                });
+            }
+        }
+
+        function openAddModal(type) {
+            currentAddType = type;
+            document.getElementById('modalTitle').textContent = type === 'good' ? '添加好习惯' : '添加娱乐项目';
+            document.getElementById('customScore').value = type === 'good' ? '10' : '-10';
+            document.getElementById('addModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('customName').focus(), 100);
+        }
+
+        function closeAddModal() {
+            document.getElementById('addModal').classList.add('hidden');
+            document.getElementById('customName').value = '';
+        }
+
+        function saveCustomItem() {
+            const name = document.getElementById('customName').value.trim();
+            const score = parseInt(document.getElementById('customScore').value) || 10;
+            
+            if (!name) {
+                alert('请输入项目名称');
+                return;
+            }
+            
+            const id = 'custom_' + Date.now();
+            const icon = currentAddType === 'good' ? '✨' : '🎲';
+            
+            appData.customItems[currentAddType].push({
+                id, name, 
+                score: currentAddType === 'good' ? Math.abs(score) : -Math.abs(score), 
+                icon
+            });
+            
+            saveData();
+            closeAddModal();
+            renderHabits();
+        }
+
+        function resetToday() {
+            if (!confirm('确定重置今日数据？积分将回退到昨日状态。')) return;
+            
+            const today = getTodayKey();
+            if (appData.history[today]) {
+                const todayData = appData.history[today];
+                appData.totalScore -= (todayData.earned || 0);
+                appData.totalScore += (todayData.spent || 0);
+                delete appData.history[today];
+                saveData();
+                checkNewDay();
+                updateDisplay();
+            }
+        }
+
+        // 点击模态框外部关闭
+        document.getElementById('addModal').addEventListener('click', (e) => {
+            if (e.target === e.currentTarget) closeAddModal();
+        });
+
+        init();
+    </script>
+</body>
+</html>
